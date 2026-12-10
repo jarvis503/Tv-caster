@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">TV Caster</string>
+    <string name="search_or_type_url">search or type URL</string>
+    <string name="legal_disclaimer">TV Caster does not host, store or provide any video. You are responsible for having the right to view or download the content you play.</string>
+    <string name="route_through_phone">Route video through phone</string>
+    <string name="play_best">Play best</string>
+    <string name="no_videos_found">No videos found yet</string>
+    <string name="press_play_first">Press play on the video first</string>
+    <string name="search_page_for_videos">Search page for videos</string>
+    <string name="drm_not_supported">DRM-protected streams cannot be played or cast</string>
+    <string name="no_tvs_found">No TVs found</string>
+    <string name="empty_bookmarks">No bookmarks saved yet</string>
+    <string name="empty_history">Your browsing history is empty</string>
+    <string name="empty_downloads">No downloads yet</string>
+    <string name="empty_queue">Your queue is empty</string>
+    <string name="no_internet_title">Cannot load page</string>
+    <string name="retry">Retry</string>
+</resources>
