@@ -1,14 +1,22 @@
 package com.tvcaster.app.detect
 
 import com.tvcaster.app.util.UrlUtils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
 class DetectionRepository(
     private val sourceProber: SourceProber? = null
 ) {
+    private val publishScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var publishJob: Job? = null
     private val sourcesByTab = ConcurrentHashMap<String, List<Source>>()
     private val subtitlesByTab = ConcurrentHashMap<String, List<Subtitle>>()
     private val failedKeysByTab = ConcurrentHashMap<String, Set<String>>()
@@ -39,7 +47,7 @@ class DetectionRepository(
 
     fun setActiveTab(tabId: String) {
         _activeTabId.value = tabId
-        publishIfActive(tabId)
+        publishIfActiveImmediate(tabId)
     }
 
     fun setRouteThroughPhone(enabled: Boolean) {
@@ -52,7 +60,7 @@ class DetectionRepository(
             subtitlesByTab.remove(tabId)
             failedKeysByTab.remove(tabId)
         }
-        publishIfActive(tabId)
+        publishIfActiveImmediate(tabId)
     }
 
     fun removeTab(tabId: String) {
@@ -60,6 +68,7 @@ class DetectionRepository(
     }
 
     fun clearAll() {
+        publishJob?.cancel()
         synchronized(lock) {
             sourcesByTab.clear()
             subtitlesByTab.clear()
@@ -204,8 +213,23 @@ class DetectionRepository(
     }
 
     private fun publishIfActive(tabId: String) {
+        if (_activeTabId.value != tabId) return
+        synchronized(lock) {
+            publishJob?.cancel()
+            publishJob = publishScope.launch {
+                delay(300L)
+                if (_activeTabId.value == tabId) {
+                    publishIfActiveImmediate(tabId)
+                }
+            }
+        }
+    }
+
+    private fun publishIfActiveImmediate(tabId: String) {
         if (_activeTabId.value == tabId) {
             synchronized(lock) {
+                publishJob?.cancel()
+                publishJob = null
                 val list = sourcesByTab[tabId].orEmpty()
                 val subs = subtitlesByTab[tabId].orEmpty()
                 val failed = failedKeysByTab[tabId].orEmpty()

@@ -146,7 +146,10 @@ class TabManager(
 
         if (select || _activeTabId.value.isBlank()) {
             _activeTabId.value = tabId
+            webView.onResume()
             detectionRepository.setActiveTab(tabId)
+        } else {
+            webView.onPause()
         }
 
         if (initialUrl.isNotBlank()) {

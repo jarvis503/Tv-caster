@@ -210,23 +210,45 @@ class JsBridge(
 
               window.__tvCasterScan = scanMedia;
 
+              var scanTimer = null;
+              var idleStopTimer = null;
+              var observer = null;
+
+              function scheduleScan() {
+                if (scanTimer) clearTimeout(scanTimer);
+                scanTimer = setTimeout(function() {
+                  scanTimer = null;
+                  scanMedia();
+                }, 500);
+                resetIdleStop();
+              }
+
+              function resetIdleStop() {
+                if (idleStopTimer) clearTimeout(idleStopTimer);
+                idleStopTimer = setTimeout(function() {
+                  if (observer) {
+                    observer.disconnect();
+                    observer = null;
+                  }
+                }, 10000);
+              }
+
               document.addEventListener('play', scanMedia, true);
               document.addEventListener('loadedmetadata', scanMedia, true);
               if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', scanMedia);
+                document.addEventListener('DOMContentLoaded', scheduleScan);
               } else {
-                scanMedia();
+                scheduleScan();
               }
-              window.addEventListener('load', scanMedia);
+              window.addEventListener('load', scheduleScan);
 
-              var observer = new MutationObserver(function() { scanMedia(); });
+              observer = new MutationObserver(function() { scheduleScan(); });
               var root = document.documentElement || document;
               observer.observe(root, {
                 childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['src']
+                subtree: true
               });
+              resetIdleStop();
             })();
         """.trimIndent()
     }

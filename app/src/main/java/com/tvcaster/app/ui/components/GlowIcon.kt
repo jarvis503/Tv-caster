@@ -22,15 +22,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,11 +48,11 @@ fun GlowIcon(
     val isActive = sourceCount > 0
     val animationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
 
-    val scale: Float
-    val alpha: Float
+    val scaleState: State<Float>?
+    val alphaState: State<Float>?
     if (isActive && animationsEnabled) {
         val transition = rememberInfiniteTransition(label = "glow_pulse")
-        val animatedScale by transition.animateFloat(
+        scaleState = transition.animateFloat(
             initialValue = 1.0f,
             targetValue = 1.15f,
             animationSpec = infiniteRepeatable(
@@ -62,7 +61,7 @@ fun GlowIcon(
             ),
             label = "glow_scale"
         )
-        val animatedAlpha by transition.animateFloat(
+        alphaState = transition.animateFloat(
             initialValue = 0.6f,
             targetValue = 1.0f,
             animationSpec = infiniteRepeatable(
@@ -71,11 +70,9 @@ fun GlowIcon(
             ),
             label = "glow_alpha"
         )
-        scale = animatedScale
-        alpha = animatedAlpha
     } else {
-        scale = 1.0f
-        alpha = 1.0f
+        scaleState = null
+        alphaState = null
     }
     val iconTint = if (isActive) colors.glowAmber else colors.textSecondary
     val description = if (isActive) {
@@ -101,8 +98,12 @@ fun GlowIcon(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .scale(scale)
-                    .alpha(alpha)
+                    .graphicsLayer {
+                        val s = scaleState?.value ?: 1.0f
+                        scaleX = s
+                        scaleY = s
+                        alpha = alphaState?.value ?: 1.0f
+                    }
                     .background(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -122,8 +123,12 @@ fun GlowIcon(
             tint = iconTint,
             modifier = Modifier
                 .size(26.dp)
-                .scale(if (isActive) scale else 1.0f)
-                .alpha(if (isActive) alpha else 0.75f)
+                .graphicsLayer {
+                    val s = if (isActive) (scaleState?.value ?: 1.0f) else 1.0f
+                    scaleX = s
+                    scaleY = s
+                    alpha = if (isActive) (alphaState?.value ?: 1.0f) else 0.75f
+                }
         )
 
         if (isActive) {

@@ -8,6 +8,8 @@ import com.tvcaster.app.util.UrlUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,6 +26,30 @@ class RequestSniffer(
         .build()
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private data class SniffCandidate(
+        val tabId: String,
+        val url: String,
+        val detectedKind: CandidateKind,
+        val referer: String,
+        val userAgent: String,
+        val origin: String,
+        val pageUrl: String,
+        val pageTitle: String
+    )
+
+    private val candidateChannel = Channel<SniffCandidate>(
+        capacity = 256,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
+    init {
+        scope.launch {
+            for (candidate in candidateChannel) {
+                runCatching { processCandidate(candidate) }
+            }
+        }
+    }
 
     private val ignoredExtensions = setOf(
         "ts", "m4s", "aac", "mp3", "ogg", "wav",
@@ -64,20 +90,41 @@ class RequestSniffer(
         val reqHeaders = request.requestHeaders
         val referer = reqHeaders["Referer"] ?: reqHeaders["referer"] ?: pageUrl
         val userAgent = reqHeaders["User-Agent"] ?: reqHeaders["user-agent"] ?: defaultUserAgent
-        val origin = reqHeaders["Origin"] ?: reqHeaders["origin"] ?: deriveOrigin(pageUrl)
+        val origin = reqHeaders["Origin"] ?: reqHeaders["origin"].orEmpty()
+
+        candidateChannel.trySend(
+            SniffCandidate(
+                tabId = tabId,
+                url = url,
+                detectedKind = detectedKind,
+                referer = referer,
+                userAgent = userAgent,
+                origin = origin,
+                pageUrl = pageUrl,
+                pageTitle = pageTitle
+            )
+        )
+    }
+
+    private fun processCandidate(candidate: SniffCandidate) {
+        val tabId = candidate.tabId
+        val url = candidate.url
+        val lowerUrl = url.lowercase(Locale.ROOT)
+        val pageUrl = candidate.pageUrl
+        val origin = candidate.origin.ifBlank { deriveOrigin(pageUrl) }
         val cookie = runCatching { CookieManager.getInstance().getCookie(url).orEmpty() }.getOrDefault("")
         val headers = SourceHeaders(
-            referer = referer,
-            userAgent = userAgent,
+            referer = candidate.referer,
+            userAgent = candidate.userAgent,
             cookie = cookie,
             origin = origin
         )
-        val title = resolveTitle(pageTitle, url)
+        val title = resolveTitle(candidate.pageTitle, url)
         val host = UrlUtils.extractHost(url)
 
-        when (detectedKind) {
+        when (candidate.detectedKind) {
             CandidateKind.SUBTITLE_VTT, CandidateKind.SUBTITLE_SRT -> {
-                val format = if (detectedKind == CandidateKind.SUBTITLE_VTT) "vtt" else "srt"
+                val format = if (candidate.detectedKind == CandidateKind.SUBTITLE_VTT) "vtt" else "srt"
                 repository.addSubtitle(
                     tabId,
                     Subtitle(url = url, language = inferLanguage(url), format = format)
@@ -119,7 +166,7 @@ class RequestSniffer(
             }
 
             CandidateKind.MP4, CandidateKind.WEBM -> {
-                val type = if (detectedKind == CandidateKind.WEBM) SourceType.WEBM else SourceType.MP4
+                val type = if (candidate.detectedKind == CandidateKind.WEBM) SourceType.WEBM else SourceType.MP4
                 val qualityHint = inferQualityFromUrl(lowerUrl).ifBlank { type.name }
                 repository.addOrUpdateSource(
                     tabId,

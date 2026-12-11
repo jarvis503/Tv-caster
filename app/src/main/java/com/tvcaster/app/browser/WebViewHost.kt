@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -30,29 +31,20 @@ fun WebViewHost(
     tabManager: TabManager,
     modifier: Modifier = Modifier
 ) {
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            FrameLayout(context)
-        },
-        update = { container ->
-            val targetWebView = tabManager.getWebView(tabId)
-            val currentChild = container.getChildAt(0)
-            if (currentChild !== targetWebView) {
-                container.removeAllViews()
-                if (targetWebView != null) {
-                    (targetWebView.parent as? ViewGroup)?.removeView(targetWebView)
-                    container.addView(
-                        targetWebView,
-                        FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                    )
+    key(tabId) {
+        AndroidView(
+            modifier = modifier.fillMaxSize(),
+            factory = { context ->
+                val targetWebView = tabManager.getWebView(tabId)
+                FrameLayout(context).apply {
+                    if (targetWebView != null) {
+                        attachViewCleanly(this, targetWebView)
+                    }
                 }
-            }
-        }
-    )
+            },
+            update = {}
+        )
+    }
 }
 
 @Composable

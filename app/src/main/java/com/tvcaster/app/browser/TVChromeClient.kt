@@ -8,6 +8,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import com.tvcaster.app.block.PopupGuard
+import kotlin.math.abs
 
 class TVChromeClient(
     private val popupGuard: PopupGuard,
@@ -20,8 +21,14 @@ class TVChromeClient(
     private val onOpenWindowInNewTab: (Message) -> Boolean
 ) : WebChromeClient() {
 
+    private var lastReportedProgress: Int = -1
+
     override fun onProgressChanged(view: WebView?, newProgress: Int) {
-        onProgress(newProgress.coerceIn(0, 100))
+        val clamped = newProgress.coerceIn(0, 100)
+        if (clamped == 0 || clamped == 100 || lastReportedProgress < 0 || abs(clamped - lastReportedProgress) >= 5) {
+            lastReportedProgress = clamped
+            onProgress(clamped)
+        }
     }
 
     override fun onReceivedTitle(view: WebView?, title: String?) {
