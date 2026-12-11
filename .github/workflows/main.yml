@@ -34,6 +34,16 @@ jobs:
           fi
           chmod +x gradlew
 
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: TVCaster-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
       - name: Decode signing keystore if secrets are configured
         id: signing
         env:
@@ -50,8 +60,9 @@ jobs:
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build Release APK (signed)
-        if: steps.signing.outputs.has_signing == 'true'
+      - name: Build Release APK
+        id: release_build
+        continue-on-error: true
         env:
           KEYSTORE_FILE: ${{ steps.signing.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -59,18 +70,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease
 
-      - name: Build Debug APK (unsigned fallback)
-        if: steps.signing.outputs.has_signing != 'true'
-        run: ./gradlew assembleDebug
-
-      - name: Upload APK artifact
+      - name: Upload Release APK artifact
+        if: steps.release_build.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
-          name: TVCaster-apk
-          path: |
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          name: TVCaster-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
 
       - name: Run unit tests
         id: unit_tests
@@ -78,7 +84,7 @@ jobs:
         run: ./gradlew testDebugUnitTest
 
       - name: Upload test and build reports on failure
-        if: failure() || steps.unit_tests.outcome == 'failure'
+        if: failure() || steps.release_build.outcome == 'failure' || steps.unit_tests.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: TVCaster-reports
