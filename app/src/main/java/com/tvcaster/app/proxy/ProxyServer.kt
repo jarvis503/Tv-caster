@@ -103,6 +103,7 @@ class ProxyServer(
     private val tokenStore = ProxyTokenStore()
     private val tsHlsMuxer = TsHlsMuxer(okHttpClient)
     private val serverMutex = Mutex()
+    private val vttContentType = ContentType("text", "vtt")
 
     private var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
     @Volatile
@@ -395,7 +396,7 @@ class ProxyServer(
         val vtt = SubtitleConverter.srtToVtt(rawText)
         call.respondText(
             text = vtt,
-            contentType = ContentType.Text.VTT,
+            contentType = vttContentType,
             status = HttpStatusCode.OK
         )
     }
@@ -485,14 +486,14 @@ class ProxyServer(
                 call.respond(
                     HeadResponseContent(
                         status = HttpStatusCode.OK,
-                        contentType = ContentType.Text.VTT,
+                        contentType = vttContentType,
                         rawContentLength = vtt.toByteArray(Charsets.UTF_8).size.toLong()
                     )
                 )
             } else {
                 call.respondText(
                     text = vtt,
-                    contentType = ContentType.Text.VTT,
+                    contentType = vttContentType,
                     status = HttpStatusCode.OK
                 )
             }
@@ -669,7 +670,7 @@ class ProxyServer(
             lower.contains(".ts") -> ContentType.parse("video/mp2t")
             lower.contains(".mp4") || lower.contains(".m4s") -> ContentType.Video.MP4
             lower.contains(".aac") -> ContentType.parse("audio/aac")
-            lower.contains(".vtt") -> ContentType.Text.VTT
+            lower.contains(".vtt") -> vttContentType
             else -> ContentType.Application.OctetStream
         }
     }
